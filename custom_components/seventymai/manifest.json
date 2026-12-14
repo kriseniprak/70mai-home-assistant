@@ -1,0 +1,22 @@
+{
+  "domain": "seventymai",
+  "name": "70mai Dashcam 4G",
+  "codeowners": ["@kriseniprak"],
+  "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
+  "after_dependencies": [
+    "media_source",
+    "go2rtc"
+  ],
+  "documentation": "https://github.com/kriseniprak/70mai-home-assistant",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/kriseniprak/70mai-home-assistant/issues",
+  "loggers": [
+    "custom_components.seventymai"
+  ],
+  "requirements": [],
+  "version": "0.3.0"
+}

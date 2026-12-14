@@ -1,0 +1,647 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Account 70mai",
+        "description": "Accedi con l'account usato nell'app 70mai. Il cloud consente una sola sessione per account: aprire l'app disconnette Home Assistant e viceversa (in quel caso l'integrazione attende 10 minuti prima di riconnettersi).",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "region": "Regione del server"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Nuovo accesso",
+        "description": "Inserisci di nuovo la password di {email}.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Email/password errate o regione sbagliata.",
+      "cannot_connect": "Impossibile raggiungere il cloud 70mai.",
+      "unknown": "Errore imprevisto."
+    },
+    "abort": {
+      "already_configured": "Questo account è già configurato.",
+      "reauth_successful": "Accesso effettuato di nuovo."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni 70mai",
+        "data": {
+          "scan_interval": "Intervallo di aggiornamento",
+          "download_media": "Archivia automaticamente i media degli allarmi",
+          "download_videos": "Scarica anche i video",
+          "media_dir": "Cartella dell'archivio",
+          "image_dir": "Cartella delle foto (facoltativa)",
+          "require_mount": "Scrivi solo su una condivisione di rete montata",
+          "retention_days": "Conserva i media per (0 = per sempre)",
+          "live_camera": "Telecamera del live",
+          "live_max_minutes": "Durata massima del live"
+        },
+        "data_description": {
+          "media_dir": "Usa una cartella dentro una cartella media di Home Assistant per sfogliare i file dal Media Browser.",
+          "image_dir": "Cartella per foto e copertine dei video, per esempio una seconda condivisione di rete. Lascia vuoto per tenerle insieme ai video.",
+          "require_mount": "Attivalo se la cartella dell'archivio è una condivisione di rete (Impostazioni > Sistema > Archiviazione): finché la condivisione non è montata non viene scritto nessun file, così il disco di Home Assistant non si riempie.",
+          "live_max_minutes": "Il live consuma la quota giornaliera di live remoto dell'account 70mai (non il traffico della SIM): viene fermato automaticamente dopo questo tempo."
+        }
+      },
+      "notifications": {
+        "title": "Notifiche",
+        "description": "Messaggi come quelli dell'app 70mai, inviati da Home Assistant. Con l'app Home Assistant sul telefono mostrano la foto dell'allarme e si sostituiscono invece di accumularsi.",
+        "data": {
+          "notify_targets": "Invia a",
+          "notify_events": "Eventi da notificare",
+          "notify_low_voltage": "Avviso batteria dell'auto sotto",
+          "notify_offline_minutes": "Avviso offline dopo",
+          "notify_icon_url": "Icona delle notifiche (Android)",
+          "notify_click_url": "Pagina aperta toccando una notifica"
+        },
+        "data_description": {
+          "notify_targets": "Scegli il servizio notify.mobile_app_… di ogni telefono: con l'app Home Assistant riceve foto, icona, canali e aggiornamenti silenziosi. Gli altri servizi e le entità di notifica ricevono solo il testo dei messaggi che suonano, senza aggiornamenti. Lascia vuoto per non inviare nulla.",
+          "notify_events": "Gli allarmi della centrale d'allarme e i messaggi sui dati della SIM 4G, come nell'app 70mai, più gli avvisi di questa integrazione per la batteria dell'auto e la dashcam offline.",
+          "notify_low_voltage": "Avvisa una volta, con l'auto parcheggiata, quando la batteria scende sotto questa tensione (il doppio sui veicoli a 24 V); di nuovo solo dopo un viaggio o una ricarica. Tienila sopra la protezione batteria della dashcam.",
+          "notify_offline_minutes": "Avvisa se la dashcam resta offline per questo tempo, tranne quando si è spenta da sola (protezione batteria, surriscaldamento, fine sorveglianza parcheggio) o si spegne con l'auto perché la sorveglianza parcheggio è spenta.",
+          "notify_icon_url": "Icona grande delle notifiche su Android, per esempio /local/dashcam.png per un'immagine salvata nella cartella www della configurazione. Lascia vuoto per nessuna.",
+          "notify_click_url": "Percorso di una plancia, per esempio /lovelace/auto, o un indirizzo web. Lascia vuoto per aprire Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "unknown_target": "Nessun servizio o entità di notifica si chiama: {target}."
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "auto": "Automatica",
+        "eu": "Europa",
+        "int": "Internazionale",
+        "us": "Nord America",
+        "ru": "Russia"
+      }
+    },
+    "live_camera": {
+      "options": {
+        "front": "Anteriore",
+        "rear": "Posteriore",
+        "cabin": "Abitacolo"
+      }
+    },
+    "notify_events": {
+      "options": {
+        "collision": "Urto in parcheggio",
+        "suspicious_person": "Persona sospetta",
+        "emergency_video": "Video di emergenza",
+        "geofence_exit": "Uscita dal recinto virtuale",
+        "geofence_enter": "Ingresso nel recinto virtuale",
+        "low_voltage": "Batteria dell'auto bassa (avviso)",
+        "low_battery": "Spenta dalla protezione batteria",
+        "overheat": "Spenta per surriscaldamento",
+        "parking_timeout": "Fine sorveglianza parcheggio",
+        "offline": "Dashcam offline e di nuovo online",
+        "sim_data": "Dati della SIM 4G (quasi finiti, esauriti, piano in scadenza)",
+        "remote_photo": "Foto remota",
+        "remote_video": "Video remoto",
+        "other": "Altri allarmi"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "Connessione 4G"
+      },
+      "awake": {
+        "name": "Attiva"
+      },
+      "sim_active": {
+        "name": "SIM attiva"
+      },
+      "geofence_active": {
+        "name": "Geofence attivo"
+      },
+      "external_power": {
+        "name": "Monitoraggio alimentazione esterna"
+      },
+      "vehicle_running": {
+        "name": "Veicolo in marcia"
+      },
+      "tracking": {
+        "name": "Tracciamento in tempo reale"
+      }
+    },
+    "button": {
+      "wake_up": {
+        "name": "Risveglia"
+      },
+      "refresh": {
+        "name": "Aggiorna"
+      },
+      "archive_media": {
+        "name": "Archivia media allarmi"
+      },
+      "read_settings": {
+        "name": "Leggi impostazioni"
+      },
+      "test_notification": {
+        "name": "Notifica di prova"
+      }
+    },
+    "camera": {
+      "dashcam": {
+        "name": "Dashcam"
+      }
+    },
+    "device_tracker": {
+      "position": {
+        "name": "Posizione"
+      }
+    },
+    "event": {
+      "alarm": {
+        "name": "Allarme",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "collision": "Urto in parcheggio",
+              "geofence_exit": "Uscita dal recinto virtuale",
+              "remote_video": "Video remoto",
+              "overheat": "Spegnimento per surriscaldamento",
+              "low_battery": "Spegnimento per batteria scarica",
+              "remote_photo": "Foto remota",
+              "suspicious_person": "Persona sospetta",
+              "parking_timeout": "Fine sorveglianza parcheggio",
+              "geofence_enter": "Ingresso nel recinto virtuale",
+              "emergency_video": "Video di emergenza",
+              "other": "Altro"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "parking_photo": {
+        "name": "Foto parcheggio"
+      },
+      "last_alarm_picture": {
+        "name": "Foto ultimo allarme"
+      }
+    },
+    "number": {
+      "geofence_radius": {
+        "name": "Raggio recinto virtuale"
+      }
+    },
+    "select": {
+      "collision_sensitivity": {
+        "name": "Sensibilità urti",
+        "state": {
+          "ultra_low": "Molto bassa",
+          "low": "Bassa",
+          "medium": "Media",
+          "high": "Alta",
+          "ultra_high": "Molto alta"
+        }
+      },
+      "motion_sensitivity": {
+        "name": "Sensibilità movimento",
+        "state": {
+          "ultra_low": "Molto bassa",
+          "low": "Bassa",
+          "medium": "Media",
+          "high": "Alta",
+          "ultra_high": "Molto alta"
+        }
+      },
+      "surveillance_duration": {
+        "name": "Durata sorveglianza",
+        "state": {
+          "2_h": "2 ore",
+          "4_h": "4 ore",
+          "8_h": "8 ore",
+          "12_h": "12 ore",
+          "24_h": "24 ore",
+          "unlimited": "Senza limite"
+        }
+      },
+      "collision_response": {
+        "name": "Avvio rilevamento urti",
+        "state": {
+          "immediate": "Subito",
+          "after_5_min": "5 minuti dopo lo spegnimento"
+        }
+      },
+      "parking_cameras": {
+        "name": "Telecamere in parcheggio",
+        "state": {
+          "front": "Anteriore",
+          "front_cabin": "Anteriore e abitacolo",
+          "front_rear": "Anteriore e posteriore",
+          "front_cabin_rear": "Anteriore, abitacolo e posteriore"
+        }
+      },
+      "battery_protection": {
+        "name": "Protezione batteria",
+        "state": {
+          "v11_8": "11,8 V",
+          "v11_9": "11,9 V",
+          "v12_0": "12,0 V",
+          "v12_1": "12,1 V",
+          "v12_2": "12,2 V",
+          "v12_3": "12,3 V",
+          "v12_4": "12,4 V",
+          "v12_5": "12,5 V",
+          "v12_6": "12,6 V"
+        }
+      },
+      "auto_power_off": {
+        "name": "Spegnimento automatico da fermo",
+        "state": {
+          "never": "Mai",
+          "5_min": "5 minuti",
+          "10_min": "10 minuti",
+          "20_min": "20 minuti"
+        }
+      },
+      "infrared_light": {
+        "name": "Luce infrarossa abitacolo",
+        "state": {
+          "on": "Accesa",
+          "off": "Spenta",
+          "auto": "Automatica"
+        }
+      },
+      "emergency_sensitivity": {
+        "name": "Sensibilità video di emergenza",
+        "state": {
+          "ultra_low": "Molto bassa",
+          "low": "Bassa",
+          "medium": "Media",
+          "high": "Alta",
+          "ultra_high": "Molto alta"
+        }
+      },
+      "volume": {
+        "name": "Volume altoparlante",
+        "state": {
+          "ultra_low": "Molto basso",
+          "low": "Basso",
+          "medium": "Medio",
+          "high": "Alto",
+          "ultra_high": "Molto alto"
+        }
+      },
+      "screen_standby": {
+        "name": "Schermo a riposo",
+        "state": {
+          "always_on": "Sempre acceso",
+          "clock": "Orologio",
+          "off": "Spento"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Stato",
+        "state": {
+          "offline": "Offline",
+          "online": "In marcia",
+          "parking": "Sorveglianza parcheggio",
+          "sleep": "In sospensione",
+          "standby": "Standby basso consumo",
+          "unknown": "Sconosciuto"
+        }
+      },
+      "vehicle_state": {
+        "name": "Veicolo",
+        "state": {
+          "never_connected": "Mai connessa",
+          "running": "In marcia",
+          "parked": "Parcheggiato",
+          "offline": "Offline"
+        }
+      },
+      "network_level": {
+        "name": "Segnale 4G"
+      },
+      "battery_voltage": {
+        "name": "Tensione batteria"
+      },
+      "last_alarm": {
+        "name": "Ultimo allarme"
+      },
+      "last_alarm_type": {
+        "name": "Tipo ultimo allarme",
+        "state": {
+          "collision": "Urto in parcheggio",
+          "geofence_exit": "Uscita dal recinto virtuale",
+          "remote_video": "Video remoto",
+          "overheat": "Spegnimento per surriscaldamento",
+          "low_battery": "Spegnimento per batteria scarica",
+          "remote_photo": "Foto remota",
+          "suspicious_person": "Persona sospetta",
+          "parking_timeout": "Fine sorveglianza parcheggio",
+          "geofence_enter": "Ingresso nel recinto virtuale",
+          "emergency_video": "Video di emergenza",
+          "other": "Altro"
+        }
+      },
+      "alarms_today": {
+        "name": "Allarmi oggi"
+      },
+      "position_updated": {
+        "name": "Posizione aggiornata"
+      },
+      "parking_photo_updated": {
+        "name": "Foto parcheggio aggiornata"
+      },
+      "last_report": {
+        "name": "Ultimo report"
+      },
+      "live_quota": {
+        "name": "Quota live residua"
+      },
+      "tracking_remaining": {
+        "name": "Tracciamenti rimasti"
+      },
+      "live_state": {
+        "name": "Live",
+        "state": {
+          "idle": "Inattivo",
+          "waking": "Risveglio",
+          "connecting": "Connessione",
+          "streaming": "In diretta",
+          "error": "Errore"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "module_firmware": {
+        "name": "Firmware modulo 4G"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "archived_files": {
+        "name": "File archiviati"
+      },
+      "settings_read": {
+        "name": "Impostazioni lette"
+      }
+    },
+    "switch": {
+      "lost_mode": {
+        "name": "Tracciamento antifurto"
+      },
+      "parking_video_upload": {
+        "name": "Caricamento video parcheggio"
+      },
+      "live_view": {
+        "name": "Live"
+      },
+      "parking_monitor": {
+        "name": "Sorveglianza parcheggio"
+      },
+      "collision_detection": {
+        "name": "Rilevamento urti"
+      },
+      "motion_detection": {
+        "name": "Rilevamento movimento"
+      },
+      "parking_time_lapse": {
+        "name": "Time-lapse in parcheggio"
+      },
+      "collision_light": {
+        "name": "Spia rilevamento urti"
+      },
+      "motion_light": {
+        "name": "Spia rilevamento movimento"
+      },
+      "cabin_recording": {
+        "name": "Registrazione abitacolo"
+      },
+      "audio_recording": {
+        "name": "Registrazione audio"
+      },
+      "emergency_video": {
+        "name": "Video di emergenza"
+      },
+      "speed_watermark": {
+        "name": "Velocità nel video"
+      },
+      "coordinates_watermark": {
+        "name": "Coordinate nel video"
+      },
+      "logo_watermark": {
+        "name": "Logo nel video"
+      },
+      "defog": {
+        "name": "Modalità nebbia anteriore"
+      },
+      "fatigue_reminder": {
+        "name": "Avviso stanchezza alla guida"
+      },
+      "voice_control": {
+        "name": "Comandi vocali"
+      },
+      "speaker_mute": {
+        "name": "Altoparlante muto"
+      },
+      "button_sound": {
+        "name": "Suono dei tasti"
+      },
+      "power_sound": {
+        "name": "Suono di accensione e spegnimento"
+      },
+      "geofence": {
+        "name": "Recinto virtuale"
+      },
+      "upload_collision_front": {
+        "name": "Caricamento urti: anteriore"
+      },
+      "upload_collision_rear": {
+        "name": "Caricamento urti: posteriore"
+      },
+      "upload_collision_cabin": {
+        "name": "Caricamento urti: abitacolo"
+      },
+      "upload_motion_front": {
+        "name": "Caricamento movimento: anteriore"
+      },
+      "upload_motion_rear": {
+        "name": "Caricamento movimento: posteriore"
+      },
+      "upload_motion_cabin": {
+        "name": "Caricamento movimento: abitacolo"
+      }
+    }
+  },
+  "services": {
+    "wake_up": {
+      "name": "Risveglia",
+      "description": "Risveglia la dashcam in sospensione tramite il cloud 70mai.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "La dashcam."
+        }
+      }
+    },
+    "download_alarm_media": {
+      "name": "Archivia media allarmi",
+      "description": "Scarica foto e video degli allarmi recenti nella cartella dell'archivio.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "Solo questa dashcam (predefinito: tutte)."
+        },
+        "days": {
+          "name": "Giorni",
+          "description": "Quanti giorni indietro."
+        }
+      }
+    },
+    "start_live": {
+      "name": "Avvia live",
+      "description": "Risveglia la dashcam e avvia il live remoto.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "La dashcam."
+        },
+        "camera": {
+          "name": "Telecamera",
+          "description": "Telecamera da mostrare. Predefinita: quella scelta nelle opzioni dell'integrazione."
+        }
+      }
+    },
+    "stop_live": {
+      "name": "Ferma live",
+      "description": "Ferma il live remoto.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "La dashcam."
+        }
+      }
+    },
+    "set_geofence": {
+      "name": "Imposta recinto virtuale",
+      "description": "Crea o sposta il recinto virtuale 70mai: il cloud manda un allarme quando l'auto ne attraversa il confine. Serve il piano 70mai che lo comprende.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "La dashcam."
+        },
+        "radius": {
+          "name": "Raggio",
+          "description": "Da 1 a 300 km."
+        },
+        "latitude": {
+          "name": "Latitudine",
+          "description": "Centro dell'area. Predefinito: la casa di Home Assistant."
+        },
+        "longitude": {
+          "name": "Longitudine",
+          "description": "Centro dell'area. Predefinito: la casa di Home Assistant."
+        },
+        "name": {
+          "name": "Nome",
+          "description": "Nome mostrato nell'app 70mai."
+        }
+      }
+    },
+    "delete_geofence": {
+      "name": "Elimina recinto virtuale",
+      "description": "Elimina il recinto virtuale 70mai.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "La dashcam."
+        }
+      }
+    },
+    "send_test_notification": {
+      "name": "Invia notifica di prova",
+      "description": "Invia un messaggio di prova ai destinatari delle notifiche scelti nelle opzioni dell'integrazione.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "La dashcam indicata nel messaggio."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_notify_targets": {
+      "message": "Nessun destinatario delle notifiche: sceglilo nelle opzioni dell'integrazione 70mai."
+    },
+    "notify_failed": {
+      "message": "Impossibile inviare la notifica a: {targets}."
+    }
+  },
+  "common": {
+    "channel_alarms": "Allarmi 70mai",
+    "channel_notices": "Avvisi 70mai",
+    "target_companion_app": "app Home Assistant: foto, icona, aggiornamenti",
+    "target_text_only": "solo testo",
+    "decimal_separator": ",",
+    "format_day_time": "%H:%M del %d/%m",
+    "title_collision": "{device}: urto in parcheggio",
+    "message_collision": "Urto rilevato alle {time}. Controlla l'auto.",
+    "message_collision_confirmed": "Urto alle {time}: il video della sorveglianza parcheggio è stato caricato. Controlla l'auto.",
+    "message_collision_cancelled": "Urto alle {time}, poi l'auto è stata avviata normalmente: avviso annullato.",
+    "title_suspicious_person": "{device}: persona sospetta",
+    "message_suspicious_person": "Persona sospetta vicino all'auto alle {time}. Controlla l'auto.",
+    "title_emergency_video": "{device}: video di emergenza",
+    "message_emergency_video": "Video di emergenza registrato alle {time}. Guardalo appena puoi.",
+    "title_geofence_exit": "{device}: uscita dal recinto virtuale",
+    "message_geofence_exit": "L'auto è uscita da «{fence}» alle {time}.",
+    "message_geofence_exit_unnamed": "L'auto è uscita dal recinto virtuale alle {time}.",
+    "title_geofence_enter": "{device}: ingresso nel recinto virtuale",
+    "message_geofence_enter": "L'auto è entrata in «{fence}» alle {time}.",
+    "message_geofence_enter_unnamed": "L'auto è entrata nel recinto virtuale alle {time}.",
+    "title_low_voltage": "{device}: batteria dell'auto bassa",
+    "message_low_voltage": "La batteria dell'auto è a {voltage} V, sotto la soglia di avviso di {threshold} V. Se continua a scendere, la protezione batteria spegne la dashcam.",
+    "title_low_battery": "{device}: spenta per batteria scarica",
+    "message_low_battery": "Alle {time} la protezione batteria ha spento la dashcam: niente sorveglianza parcheggio fino alla prossima accensione dell'auto.",
+    "title_overheat": "{device}: spenta per surriscaldamento",
+    "message_overheat": "Alle {time} la dashcam si è spenta per surriscaldamento: la sorveglianza parcheggio è ferma.",
+    "title_parking_timeout": "{device}: fine sorveglianza parcheggio",
+    "message_parking_timeout": "Alle {time} è finito il tempo di sorveglianza parcheggio: la dashcam si è spenta per risparmiare la batteria dell'auto.",
+    "title_offline": "{device}: dashcam offline",
+    "message_offline": "Nessun contatto dalle {last_seen}. Controlla la spia del modulo 4G e l'alimentazione della dashcam.",
+    "title_online": "{device}: dashcam di nuovo online",
+    "message_online": "La dashcam è di nuovo raggiungibile.",
+    "title_sim_data_low": "{device}: dati 4G quasi finiti",
+    "message_sim_data_low": "Restano {mb} MB di dati 4G per questo mese. Quando finiscono, allarmi, posizione e live via 4G si fermano fino al rinnovo del piano.",
+    "message_sim_data_low_generic": "I dati 4G di questo mese stanno per finire. Quando finiscono, allarmi, posizione e live via 4G si fermano fino al rinnovo del piano.",
+    "title_sim_data_exhausted": "{device}: dati 4G esauriti",
+    "message_sim_data_exhausted": "I dati 4G di questo mese sono finiti: allarmi, posizione e live via 4G restano fermi fino al rinnovo del piano o a una ricarica.",
+    "title_sim_data_expiring": "{device}: piano dati 4G in scadenza",
+    "message_sim_data_expiring": "Il piano dati 4G scade tra meno di {days} giorni. Rinnovalo dall'app 70mai per non perdere le funzioni 4G.",
+    "message_sim_data_expiring_generic": "Il piano dati 4G sta per scadere. Rinnovalo dall'app 70mai per non perdere le funzioni 4G.",
+    "title_remote_photo": "{device}: foto remota",
+    "message_remote_photo": "Foto remota scattata alle {time}.",
+    "title_remote_video": "{device}: video remoto",
+    "message_remote_video": "Video remoto registrato alle {time}.",
+    "title_other": "{device}: nuovo allarme",
+    "message_other": "Allarme {code} alle {time}.",
+    "message_burst": "{count} allarmi di questo tipo dalle {first}.",
+    "message_media_saved": "File salvati nell'archivio.",
+    "title_test": "{device}: notifica di prova",
+    "message_test": "Questa è una prova delle notifiche 70mai di Home Assistant: se la leggi, arrivano a questo telefono."
+  },
+  "issues": {
+    "notify_target_missing": {
+      "title": "Le notifiche 70mai non arrivano a {target}",
+      "description": "Nessun servizio o entità di notifica si chiama {target}, il destinatario scelto nelle opzioni dell'integrazione 70mai: per esempio il telefono è stato rinominato nell'app Home Assistant. Apri le opzioni dell'integrazione e scegli di nuovo il destinatario."
+    }
+  }
+}

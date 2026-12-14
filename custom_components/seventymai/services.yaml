@@ -1,0 +1,101 @@
+wake_up:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: seventymai
+
+download_alarm_media:
+  fields:
+    device_id:
+      required: false
+      selector:
+        device:
+          integration: seventymai
+    days:
+      required: false
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 90
+          unit_of_measurement: d
+
+start_live:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: seventymai
+    camera:
+      required: false
+      selector:
+        select:
+          options:
+            - front
+            - rear
+            - cabin
+          translation_key: live_camera
+
+stop_live:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: seventymai
+
+set_geofence:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: seventymai
+    radius:
+      required: true
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 300
+          mode: box
+          unit_of_measurement: km
+    latitude:
+      required: false
+      selector:
+        number:
+          min: -90
+          max: 90
+          step: any
+          mode: box
+    longitude:
+      required: false
+      selector:
+        number:
+          min: -180
+          max: 180
+          step: any
+          mode: box
+    name:
+      required: false
+      selector:
+        text:
+
+delete_geofence:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: seventymai
+
+send_test_notification:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: seventymai

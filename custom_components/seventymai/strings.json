@@ -1,0 +1,647 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "70mai account",
+        "description": "Sign in with the account used in the 70mai app. The cloud allows one session per account: opening the app logs Home Assistant out and vice versa (the integration backs off for 10 minutes when this happens).",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "region": "Server region"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "Enter the password of {email} again.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Wrong email/password or wrong region.",
+      "cannot_connect": "Cannot reach the 70mai cloud.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Signed in again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "70mai options",
+        "data": {
+          "scan_interval": "Polling interval",
+          "download_media": "Archive alarm media automatically",
+          "download_videos": "Also download videos",
+          "media_dir": "Archive folder",
+          "image_dir": "Picture folder (optional)",
+          "require_mount": "Write only to a mounted network share",
+          "retention_days": "Keep archived media for (0 = forever)",
+          "live_camera": "Live camera",
+          "live_max_minutes": "Maximum live duration"
+        },
+        "data_description": {
+          "media_dir": "Use a folder inside a Home Assistant media folder to browse the files from the Media Browser.",
+          "image_dir": "Folder for photos and video covers, e.g. a second network share. Leave empty to keep them next to the videos.",
+          "require_mount": "Turn on when the archive folder is a network share (Settings > System > Storage): while the share is not mounted no file is written, so the Home Assistant disk does not fill up.",
+          "live_max_minutes": "The live view uses the daily remote-live time of the 70mai account (not the SIM data): it is stopped automatically after this time."
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "Messages like those of the 70mai app, sent by Home Assistant. On the Home Assistant companion app they show the picture of the alarm and replace each other instead of piling up.",
+        "data": {
+          "notify_targets": "Send to",
+          "notify_events": "Events to notify",
+          "notify_low_voltage": "Car battery warning below",
+          "notify_offline_minutes": "Offline warning after",
+          "notify_icon_url": "Notification icon (Android)",
+          "notify_click_url": "Page opened by tapping a notification"
+        },
+        "data_description": {
+          "notify_targets": "Choose the notify.mobile_app_… service of each phone: with the Home Assistant companion app it gets picture, icon, channels and silent updates. Other notify services and notify entities get only the text of the messages that ring, without updates. Leave empty to send nothing.",
+          "notify_events": "The alarms of the alarm center and the 4G SIM data messages, as in the 70mai app, plus the car battery and offline warnings of this integration.",
+          "notify_low_voltage": "Warns once, while parked, when the car battery drops below this voltage (double on 24 V vehicles); again only after a drive or a recharge. Keep it above the battery protection of the dashcam.",
+          "notify_offline_minutes": "Warns when the dashcam stays offline this long, unless it turned itself off (battery protection, overheating, end of parking surveillance) or it turns off with the car because parking surveillance is off.",
+          "notify_icon_url": "Large icon of the notifications on Android, e.g. /local/dashcam.png for a picture saved in the www folder of the configuration. Leave empty for none.",
+          "notify_click_url": "Path of a dashboard such as /lovelace/car, or a web address. Leave empty to open Home Assistant."
+        }
+      }
+    },
+    "error": {
+      "unknown_target": "No notify service or notify entity is called: {target}."
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "auto": "Automatic",
+        "eu": "Europe",
+        "int": "International",
+        "us": "North America",
+        "ru": "Russia"
+      }
+    },
+    "live_camera": {
+      "options": {
+        "front": "Front",
+        "rear": "Rear",
+        "cabin": "Cabin"
+      }
+    },
+    "notify_events": {
+      "options": {
+        "collision": "Parking collision",
+        "suspicious_person": "Suspicious person",
+        "emergency_video": "Emergency video",
+        "geofence_exit": "Leaving the geofence",
+        "geofence_enter": "Entering the geofence",
+        "low_voltage": "Car battery low (warning)",
+        "low_battery": "Turned off by the battery protection",
+        "overheat": "Turned off by overheating",
+        "parking_timeout": "End of parking surveillance",
+        "offline": "Dashcam offline and back online",
+        "sim_data": "4G SIM data (running low, used up, plan expiring)",
+        "remote_photo": "Remote photo",
+        "remote_video": "Remote video",
+        "other": "Other alarms"
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "connected": {
+        "name": "4G connection"
+      },
+      "awake": {
+        "name": "Awake"
+      },
+      "sim_active": {
+        "name": "SIM active"
+      },
+      "geofence_active": {
+        "name": "Geofence active"
+      },
+      "external_power": {
+        "name": "External power monitoring"
+      },
+      "vehicle_running": {
+        "name": "Vehicle running"
+      },
+      "tracking": {
+        "name": "Real-time tracking"
+      }
+    },
+    "button": {
+      "wake_up": {
+        "name": "Wake up"
+      },
+      "refresh": {
+        "name": "Refresh"
+      },
+      "archive_media": {
+        "name": "Archive alarm media"
+      },
+      "read_settings": {
+        "name": "Read settings"
+      },
+      "test_notification": {
+        "name": "Test notification"
+      }
+    },
+    "camera": {
+      "dashcam": {
+        "name": "Dashcam"
+      }
+    },
+    "device_tracker": {
+      "position": {
+        "name": "Position"
+      }
+    },
+    "event": {
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "collision": "Parking collision",
+              "geofence_exit": "Left the geofence",
+              "remote_video": "Remote video",
+              "overheat": "Overheat shutdown",
+              "low_battery": "Low-battery shutdown",
+              "remote_photo": "Remote photo",
+              "suspicious_person": "Suspicious person",
+              "parking_timeout": "Parking surveillance ended",
+              "geofence_enter": "Entered the geofence",
+              "emergency_video": "Emergency video",
+              "other": "Other"
+            }
+          }
+        }
+      }
+    },
+    "image": {
+      "parking_photo": {
+        "name": "Parking photo"
+      },
+      "last_alarm_picture": {
+        "name": "Last alarm picture"
+      }
+    },
+    "number": {
+      "geofence_radius": {
+        "name": "Geofence radius"
+      }
+    },
+    "select": {
+      "collision_sensitivity": {
+        "name": "Collision sensitivity",
+        "state": {
+          "ultra_low": "Ultra low",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "ultra_high": "Ultra high"
+        }
+      },
+      "motion_sensitivity": {
+        "name": "Motion sensitivity",
+        "state": {
+          "ultra_low": "Ultra low",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "ultra_high": "Ultra high"
+        }
+      },
+      "surveillance_duration": {
+        "name": "Surveillance duration",
+        "state": {
+          "2_h": "2 hours",
+          "4_h": "4 hours",
+          "8_h": "8 hours",
+          "12_h": "12 hours",
+          "24_h": "24 hours",
+          "unlimited": "Unlimited"
+        }
+      },
+      "collision_response": {
+        "name": "Collision detection start",
+        "state": {
+          "immediate": "As soon as parked",
+          "after_5_min": "5 minutes after parking"
+        }
+      },
+      "parking_cameras": {
+        "name": "Parking cameras",
+        "state": {
+          "front": "Front",
+          "front_cabin": "Front and cabin",
+          "front_rear": "Front and rear",
+          "front_cabin_rear": "Front, cabin and rear"
+        }
+      },
+      "battery_protection": {
+        "name": "Battery protection",
+        "state": {
+          "v11_8": "11.8 V",
+          "v11_9": "11.9 V",
+          "v12_0": "12.0 V",
+          "v12_1": "12.1 V",
+          "v12_2": "12.2 V",
+          "v12_3": "12.3 V",
+          "v12_4": "12.4 V",
+          "v12_5": "12.5 V",
+          "v12_6": "12.6 V"
+        }
+      },
+      "auto_power_off": {
+        "name": "Auto-off when stationary",
+        "state": {
+          "never": "Never",
+          "5_min": "5 minutes",
+          "10_min": "10 minutes",
+          "20_min": "20 minutes"
+        }
+      },
+      "infrared_light": {
+        "name": "Cabin infrared light",
+        "state": {
+          "on": "On",
+          "off": "Off",
+          "auto": "Automatic"
+        }
+      },
+      "emergency_sensitivity": {
+        "name": "Emergency video sensitivity",
+        "state": {
+          "ultra_low": "Ultra low",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "ultra_high": "Ultra high"
+        }
+      },
+      "volume": {
+        "name": "Speaker volume",
+        "state": {
+          "ultra_low": "Ultra low",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "ultra_high": "Ultra high"
+        }
+      },
+      "screen_standby": {
+        "name": "Screen when idle",
+        "state": {
+          "always_on": "Always on",
+          "clock": "Clock",
+          "off": "Off"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "offline": "Offline",
+          "online": "Driving",
+          "parking": "Parking surveillance",
+          "sleep": "Sleeping",
+          "standby": "Low-power standby",
+          "unknown": "Unknown"
+        }
+      },
+      "vehicle_state": {
+        "name": "Vehicle",
+        "state": {
+          "never_connected": "Never connected",
+          "running": "Running",
+          "parked": "Parked",
+          "offline": "Offline"
+        }
+      },
+      "network_level": {
+        "name": "4G signal"
+      },
+      "battery_voltage": {
+        "name": "Battery voltage"
+      },
+      "last_alarm": {
+        "name": "Last alarm"
+      },
+      "last_alarm_type": {
+        "name": "Last alarm type",
+        "state": {
+          "collision": "Parking collision",
+          "geofence_exit": "Left the geofence",
+          "remote_video": "Remote video",
+          "overheat": "Overheat shutdown",
+          "low_battery": "Low-battery shutdown",
+          "remote_photo": "Remote photo",
+          "suspicious_person": "Suspicious person",
+          "parking_timeout": "Parking surveillance ended",
+          "geofence_enter": "Entered the geofence",
+          "emergency_video": "Emergency video",
+          "other": "Other"
+        }
+      },
+      "alarms_today": {
+        "name": "Alarms today"
+      },
+      "position_updated": {
+        "name": "Position updated"
+      },
+      "parking_photo_updated": {
+        "name": "Parking photo updated"
+      },
+      "last_report": {
+        "name": "Last report"
+      },
+      "live_quota": {
+        "name": "Live quota left"
+      },
+      "tracking_remaining": {
+        "name": "Tracking sessions left"
+      },
+      "live_state": {
+        "name": "Live view",
+        "state": {
+          "idle": "Idle",
+          "waking": "Waking up",
+          "connecting": "Connecting",
+          "streaming": "Streaming",
+          "error": "Error"
+        }
+      },
+      "firmware": {
+        "name": "Firmware"
+      },
+      "module_firmware": {
+        "name": "4G module firmware"
+      },
+      "imei": {
+        "name": "IMEI"
+      },
+      "archived_files": {
+        "name": "Archived files"
+      },
+      "settings_read": {
+        "name": "Settings read"
+      }
+    },
+    "switch": {
+      "lost_mode": {
+        "name": "Anti-theft tracking"
+      },
+      "parking_video_upload": {
+        "name": "Parking video upload"
+      },
+      "live_view": {
+        "name": "Live view"
+      },
+      "parking_monitor": {
+        "name": "Parking surveillance"
+      },
+      "collision_detection": {
+        "name": "Collision detection"
+      },
+      "motion_detection": {
+        "name": "Motion detection"
+      },
+      "parking_time_lapse": {
+        "name": "Parking time-lapse"
+      },
+      "collision_light": {
+        "name": "Collision indicator light"
+      },
+      "motion_light": {
+        "name": "Motion indicator light"
+      },
+      "cabin_recording": {
+        "name": "Cabin recording"
+      },
+      "audio_recording": {
+        "name": "Audio recording"
+      },
+      "emergency_video": {
+        "name": "Emergency video"
+      },
+      "speed_watermark": {
+        "name": "Speed on the video"
+      },
+      "coordinates_watermark": {
+        "name": "Coordinates on the video"
+      },
+      "logo_watermark": {
+        "name": "Logo on the video"
+      },
+      "defog": {
+        "name": "Front defog mode"
+      },
+      "fatigue_reminder": {
+        "name": "Driving fatigue reminder"
+      },
+      "voice_control": {
+        "name": "Voice control"
+      },
+      "speaker_mute": {
+        "name": "Speaker mute"
+      },
+      "button_sound": {
+        "name": "Button sound"
+      },
+      "power_sound": {
+        "name": "On/off tone"
+      },
+      "geofence": {
+        "name": "Geofence"
+      },
+      "upload_collision_front": {
+        "name": "Collision upload: front"
+      },
+      "upload_collision_rear": {
+        "name": "Collision upload: rear"
+      },
+      "upload_collision_cabin": {
+        "name": "Collision upload: cabin"
+      },
+      "upload_motion_front": {
+        "name": "Motion upload: front"
+      },
+      "upload_motion_rear": {
+        "name": "Motion upload: rear"
+      },
+      "upload_motion_cabin": {
+        "name": "Motion upload: cabin"
+      }
+    }
+  },
+  "services": {
+    "wake_up": {
+      "name": "Wake up",
+      "description": "Wakes a sleeping dashcam up through the 70mai cloud.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam."
+        }
+      }
+    },
+    "download_alarm_media": {
+      "name": "Archive alarm media",
+      "description": "Downloads pictures and videos of the recent alarms into the archive folder.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "Only this dashcam (default: all)."
+        },
+        "days": {
+          "name": "Days",
+          "description": "How many days back."
+        }
+      }
+    },
+    "start_live": {
+      "name": "Start live view",
+      "description": "Wakes the dashcam up and starts the remote live view.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam."
+        },
+        "camera": {
+          "name": "Camera",
+          "description": "Camera to show. Default: the one chosen in the integration options."
+        }
+      }
+    },
+    "stop_live": {
+      "name": "Stop live view",
+      "description": "Stops the remote live view.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam."
+        }
+      }
+    },
+    "set_geofence": {
+      "name": "Set geofence",
+      "description": "Create or move the 70mai geofence: the cloud raises an alarm when the car crosses its boundary. It needs the 70mai plan that includes it.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam."
+        },
+        "radius": {
+          "name": "Radius",
+          "description": "From 1 to 300 km."
+        },
+        "latitude": {
+          "name": "Latitude",
+          "description": "Centre of the area. Default: the home of Home Assistant."
+        },
+        "longitude": {
+          "name": "Longitude",
+          "description": "Centre of the area. Default: the home of Home Assistant."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name shown in the 70mai app."
+        }
+      }
+    },
+    "delete_geofence": {
+      "name": "Delete geofence",
+      "description": "Delete the 70mai geofence.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam."
+        }
+      }
+    },
+    "send_test_notification": {
+      "name": "Send test notification",
+      "description": "Sends a test message to the notification targets chosen in the integration options.",
+      "fields": {
+        "device_id": {
+          "name": "Dashcam",
+          "description": "The dashcam named in the message."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "no_notify_targets": {
+      "message": "No notification target is set: choose one in the options of the 70mai integration."
+    },
+    "notify_failed": {
+      "message": "The notification could not be sent to: {targets}."
+    }
+  },
+  "common": {
+    "channel_alarms": "70mai alarms",
+    "channel_notices": "70mai notices",
+    "target_companion_app": "Home Assistant app: picture, icon, updates",
+    "target_text_only": "text only",
+    "decimal_separator": ".",
+    "format_day_time": "%b %d, %H:%M",
+    "title_collision": "{device}: parking collision",
+    "message_collision": "Collision detected at {time}. Check the car.",
+    "message_collision_confirmed": "Collision at {time}: the parking surveillance video was uploaded. Check the car.",
+    "message_collision_cancelled": "Collision at {time}, then the car was started normally: warning cancelled.",
+    "title_suspicious_person": "{device}: suspicious person",
+    "message_suspicious_person": "Someone suspicious near the car at {time}. Check the car.",
+    "title_emergency_video": "{device}: emergency video",
+    "message_emergency_video": "Emergency video recorded at {time}. Check it soon.",
+    "title_geofence_exit": "{device}: left the geofence",
+    "message_geofence_exit": "The car left \"{fence}\" at {time}.",
+    "message_geofence_exit_unnamed": "The car left the geofence at {time}.",
+    "title_geofence_enter": "{device}: entered the geofence",
+    "message_geofence_enter": "The car entered \"{fence}\" at {time}.",
+    "message_geofence_enter_unnamed": "The car entered the geofence at {time}.",
+    "title_low_voltage": "{device}: car battery low",
+    "message_low_voltage": "The car battery is at {voltage} V, below the {threshold} V warning level. If it keeps dropping, the battery protection turns the dashcam off.",
+    "title_low_battery": "{device}: turned off, battery low",
+    "message_low_battery": "At {time} the battery protection turned the dashcam off: no parking surveillance until the car is started.",
+    "title_overheat": "{device}: turned off, overheated",
+    "message_overheat": "At {time} the dashcam turned off because it overheated: parking surveillance is stopped.",
+    "title_parking_timeout": "{device}: parking surveillance ended",
+    "message_parking_timeout": "At {time} the parking surveillance time ran out: the dashcam turned off to save the car battery.",
+    "title_offline": "{device}: dashcam offline",
+    "message_offline": "No contact since {last_seen}. Check the light of the 4G module and the power supply of the dashcam.",
+    "title_online": "{device}: dashcam back online",
+    "message_online": "The dashcam can be reached again.",
+    "title_sim_data_low": "{device}: 4G data running low",
+    "message_sim_data_low": "{mb} MB of 4G data left this month. When they run out, alarms, position and live view through 4G stop until the plan renews.",
+    "message_sim_data_low_generic": "The 4G data of this month is running low. When it runs out, alarms, position and live view through 4G stop until the plan renews.",
+    "title_sim_data_exhausted": "{device}: 4G data used up",
+    "message_sim_data_exhausted": "The 4G data of this month is used up: alarms, position and live view through 4G stop until the plan renews or is topped up.",
+    "title_sim_data_expiring": "{device}: 4G data plan expiring",
+    "message_sim_data_expiring": "The 4G data plan expires in less than {days} days. Renew it in the 70mai app to keep the 4G features.",
+    "message_sim_data_expiring_generic": "The 4G data plan expires soon. Renew it in the 70mai app to keep the 4G features.",
+    "title_remote_photo": "{device}: remote photo",
+    "message_remote_photo": "Remote photo taken at {time}.",
+    "title_remote_video": "{device}: remote video",
+    "message_remote_video": "Remote video recorded at {time}.",
+    "title_other": "{device}: new alarm",
+    "message_other": "Alarm {code} at {time}.",
+    "message_burst": "{count} alarms like this since {first}.",
+    "message_media_saved": "Files saved in the archive.",
+    "title_test": "{device}: test notification",
+    "message_test": "This is a test of the 70mai notifications of Home Assistant: if you can read it, they reach this phone."
+  },
+  "issues": {
+    "notify_target_missing": {
+      "title": "70mai notifications do not reach {target}",
+      "description": "No notify service or notify entity is called {target}, the notification target chosen in the options of the 70mai integration: for example, the phone was renamed in the Home Assistant app. Open the options of the integration and choose the target again."
+    }
+  }
+}
